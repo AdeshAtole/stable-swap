@@ -252,8 +252,30 @@ fn commit_new_admin<'a, 'b: 'a, I: Iterator<Item = &'a AccountInfo<'b>>>(
     Ok(())
 }
 
+/// Validate that fee denominators are non-zero and numerators don't exceed denominators
+fn validate_fees(fees: &Fees) -> ProgramResult {
+    if fees.trade_fee_denominator == 0
+        || fees.withdraw_fee_denominator == 0
+        || fees.admin_trade_fee_denominator == 0
+        || fees.admin_withdraw_fee_denominator == 0
+    {
+        msg!("Fee denominator cannot be zero");
+        return Err(SwapError::InvalidInput.into());
+    }
+    if fees.trade_fee_numerator > fees.trade_fee_denominator
+        || fees.withdraw_fee_numerator > fees.withdraw_fee_denominator
+        || fees.admin_trade_fee_numerator > fees.admin_trade_fee_denominator
+        || fees.admin_withdraw_fee_numerator > fees.admin_withdraw_fee_denominator
+    {
+        msg!("Fee numerator cannot exceed denominator");
+        return Err(SwapError::InvalidInput.into());
+    }
+    Ok(())
+}
+
 /// Set new fees
 fn set_new_fees(token_swap: &mut SwapInfo, new_fees: &Fees) -> ProgramResult {
+    validate_fees(new_fees)?;
     msg!("Admin: Old fees {:?}", token_swap.fees);
     token_swap.fees = *new_fees;
     msg!("Admin: New fees {:?}", token_swap.fees);

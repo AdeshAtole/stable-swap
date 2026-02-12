@@ -120,6 +120,16 @@ fn process_initialize(
         return Err(SwapError::InvalidInput.into());
     }
 
+    // Validate fee parameters
+    if fees.trade_fee_denominator == 0
+        || fees.withdraw_fee_denominator == 0
+        || fees.admin_trade_fee_denominator == 0
+        || fees.admin_withdraw_fee_denominator == 0
+    {
+        msg!("Fee denominator cannot be zero");
+        return Err(SwapError::InvalidInput.into());
+    }
+
     let token_swap = SwapInfo::unpack_unchecked(&swap_info.data.borrow())?;
     if token_swap.is_initialized {
         return Err(SwapError::AlreadyInUse.into());
@@ -589,6 +599,9 @@ fn process_withdraw(
     let token_program_info = next_account_info(account_info_iter)?;
 
     let token_swap = SwapInfo::unpack(&swap_info.data.borrow())?;
+    if token_swap.is_paused {
+        return Err(SwapError::IsPaused.into());
+    }
     check_swap_authority(
         &token_swap,
         swap_info.key,

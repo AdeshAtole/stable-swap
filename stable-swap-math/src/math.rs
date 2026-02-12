@@ -21,6 +21,21 @@ pub fn mul_div(a: u64, b: u64, c: u64) -> Option<u64> {
     }
 }
 
+/// Multiplies two u64s then divides by the third number, rounding up.
+/// Used for fee calculations to ensure fees are never rounded to zero.
+#[inline(always)]
+pub fn mul_div_round_up(a: u64, b: u64, c: u64) -> Option<u64> {
+    if a == 0 || b == 0 {
+        return Some(0);
+    }
+    let numerator = (a as u128).checked_mul(b as u128)?;
+    numerator
+        .checked_add(c as u128)?
+        .checked_sub(1)?
+        .checked_div(c as u128)?
+        .to_u64()
+}
+
 /// Multiplies two u64s then divides by the third number.
 /// This assumes that a > b.
 #[inline(always)]
@@ -68,18 +83,18 @@ impl FeeCalculator for Fees {
         )
     }
 
-    /// Compute trade fee from amount
+    /// Compute trade fee from amount (rounds up to prevent zero-fee dust swaps)
     fn trade_fee(&self, trade_amount: u64) -> Option<u64> {
-        mul_div_imbalanced(
+        mul_div_round_up(
             trade_amount,
             self.trade_fee_numerator,
             self.trade_fee_denominator,
         )
     }
 
-    /// Compute withdraw fee from amount
+    /// Compute withdraw fee from amount (rounds up to prevent zero-fee withdrawals)
     fn withdraw_fee(&self, withdraw_amount: u64) -> Option<u64> {
-        mul_div_imbalanced(
+        mul_div_round_up(
             withdraw_amount,
             self.withdraw_fee_numerator,
             self.withdraw_fee_denominator,
@@ -97,7 +112,7 @@ impl FeeCalculator for Fees {
             (n_coins.checked_sub(1)?).checked_mul(4)?.into(),
         )?;
 
-        mul_div(
+        mul_div_round_up(
             amount,
             adjusted_trade_fee_numerator,
             self.trade_fee_denominator,
